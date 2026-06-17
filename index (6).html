@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Traductor de Español a Braille</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --background-color: #f5f7fa;
+            --card-background: #ffffff;
+            --text-color: #333333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background: var(--card-background);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 600px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            margin-bottom: 25px;
+            font-size: 1.8rem;
+        }
+
+        .group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            resize: vertical;
+            font-size: 1rem;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            border-color: var(--primary-color);
+            outline: none;
+        }
+
+        .output-container {
+            background: #f9f9f9;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            min-height: 120px;
+            box-sizing: border-box;
+        }
+
+        .braille-output {
+            font-size: 2.2rem;
+            letter-spacing: 3px;
+            line-height: 2.8rem;
+            margin: 0;
+            white-space: pre-wrap;
+            word-break: break-all;
+            color: #111;
+        }
+
+        .info {
+            font-size: 0.85rem;
+            color: #666;
+            margin-top: 15px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Traductor Español ➔ Braille</h1>
+    
+    <div class="group">
+        <label for="inputText">Texto en Español:</label>
+        <textarea id="inputText" placeholder="Escribe algo aquí..." oninput="traducirABraille()"></textarea>
+    </div>
+
+    <div class="group">
+        <label>Resultado en Braille:</label>
+        <div class="output-container">
+            <div id="brailleResult" class="braille-output"></div>
+        </div>
+    </div>
+
+    <p class="info font-small">Soporta mayúsculas, minúsculas, tildes (á-ú, ü), la ñ, números y puntuación básica.</p>
+</div>
+
+<script>
+    // Diccionario estricto de traducción
+    const diccionarioBraille = {
+        // Letras
+        'a': '⠁', 'b': '⠃', 'c': '⠉', 'd': '⠙', 'e': '⠑', 'f': '⠋', 'g': '⠛', 'h': '⠓', 'i': '⠊', 'j': '⠚',
+        'k': '⠅', 'l': '⠇', 'm': '⠍', 'n': '⠝', 'ñ': '⠻', 'o': '⠕', 'p': '⠏', 'q': '⠹', 'r': '⠗', 's': '⠎',
+        't': '⠞', 'u': '⠥', 'v': '⠧', 'w': '⠺', 'x': '⠭', 'y': '⠽', 'z': '⠵',
+        
+        // Tildes y diéresis españolas
+        'á': '⠷', 'é': '⠮', 'í': '⠯', 'ó': '⠿', 'ú': '⠾', 'ü': '⠳',
+        
+        // Números
+        '1': '⠁', '2': '⠃', '3': '⠉', '4': '⠙', '5': '⠑', '6': '⠋', '7': '⠛', '8': '⠓', '9': '⠊', '0': '⠚',
+        
+        // Puntuación
+        ' ': ' ',
+        '.': '⠄', ',': '⠂', ';': '⠆', ':': '⠒', '!': '⠖', '¡': '⠖', '?': '⠢', '¿': '⠢',
+        '-': '⠤', '(': '⠦', ')': '⠴', '"': '⠦'
+    };
+
+    const SIGNO_MAYUSCULA = '⠨';
+    const SIGNO_NUMERO = '⠼';
+
+    function traducirABraille() {
+        const textoOriginal = document.getElementById('inputText').value;
+        let resultadoBraille = '';
+        let enModoNumero = false;
+
+        for (let i = 0; i < textoOriginal.length; i++) {
+            const caracter = textoOriginal[i];
+            
+            // Gestionar saltos de línea tal cual
+            if (caracter === '\n') {
+                resultadoBraille += '\n';
+                enModoNumero = false;
+                continue;
+            }
+
+            // Comprobar si es un número
+            if (/[0-9]/.test(caracter)) {
+                if (!enModoNumero) {
+                    resultadoBraille += SIGNO_NUMERO;
+                    enModoNumero = true;
+                }
+                resultadoBraille += diccionarioBraille[caracter];
+            } else {
+                // Si no es número, rompemos el modo número
+                enModoNumero = false;
+
+                const caracterMinuscula = caracter.toLowerCase();
+
+                // Verificar si es una letra mayúscula (incluyendo letras con tilde y Ñ)
+                const esMayuscula = (caracter !== caracterMinuscula) && /[A-ZÑÁÉÍÓÚÜ]/.test(caracter);
+                
+                if (esMayuscula) {
+                    resultadoBraille += SIGNO_MAYUSCULA;
+                }
+
+                // Traducir si existe en el diccionario
+                if (diccionarioBraille[caracterMinuscula] !== undefined) {
+                    resultadoBraille += diccionarioBraille[caracterMinuscula];
+                } else {
+                    // Si es un carácter desconocido, mantenerlo textualmente (ej. @, $, #)
+                    resultadoBraille += caracter;
+                }
+            }
+        }
+
+        document.getElementById('brailleResult').textContent = resultadoBraille;
+    }
+</script>
+
+</body>
+</html>
